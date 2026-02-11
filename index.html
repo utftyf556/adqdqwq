@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>متجري الاحترافي</title>
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+color:white;
+}
+header{
+text-align:center;
+padding:20px;
+font-size:26px;
+background:#000;
+}
+#searchBar{
+width:90%;
+max-width:400px;
+margin:10px auto;
+display:block;
+padding:8px;
+border-radius:6px;
+border:none;
+}
+.products{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+gap:20px;
+padding:20px;
+}
+.card{
+background:#ffffff10;
+backdrop-filter:blur(10px);
+padding:10px;
+border-radius:12px;
+text-align:center;
+}
+.card img{
+width:100%;
+height:180px;
+object-fit:cover;
+border-radius:8px;
+}
+button{
+background:#00c6ff;
+border:none;
+padding:8px;
+margin-top:5px;
+width:100%;
+border-radius:6px;
+cursor:pointer;
+color:white;
+font-weight:bold;
+}
+.admin{
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:350px;
+height:100%;
+background:#000;
+padding:15px;
+overflow:auto;
+z-index:999;
+}
+input, select{
+width:100%;
+padding:6px;
+margin:5px 0;
+border-radius:5px;
+border:none;
+}
+.closeBtn{
+background:red;
+margin-top:10px;
+}
+#adminBtn{
+position:fixed;
+top:10px;
+left:10px;
+background:#ff9800;
+padding:10px;
+border-radius:5px;
+font-weight:bold;
+cursor:pointer;
+z-index:1000;
+}
+h4{
+margin-top:15px;
+}
+</style>
+</head>
+<body>
+
+<header id="storeName">متجري الاحترافي</header>
+
+<input type="text" id="searchBar" placeholder="ابحث عن المنتجات..." oninput="searchProducts()">
+
+<!-- زر المالك -->
+<div id="adminBtn" onclick="adminLogin()">لوحة المالك</div>
+
+<div class="products" id="products"></div>
+
+<div class="admin" id="adminPanel">
+<h3>لوحة تحكم المالك</h3>
+
+<h4>الأقسام</h4>
+<input id="newCategoryName" placeholder="اسم القسم الجديد">
+<button onclick="addCategory()">إضافة قسم</button>
+<select id="deleteCategorySelect"></select>
+<button onclick="deleteCategory()">حذف القسم</button>
+
+<hr>
+
+<h4>إضافة منتج</h4>
+<select id="productCategorySelect"></select>
+<input id="pName" placeholder="اسم المنتج">
+<input id="pPrice" placeholder="السعر">
+<input type="file" id="pImageFile" accept="image/*">
+<button onclick="addProduct()">إضافة</button>
+
+<hr>
+
+<h4>حذف منتج</h4>
+<select id="deleteProductSelect"></select>
+<button onclick="deleteProduct()">حذف المنتج</button>
+
+<hr>
+<button class="closeBtn" onclick="closeAdmin()">إغلاق</button>
+</div>
+
+<script>
+let password = "112211";
+
+// بيانات الأقسام والمنتجات
+let categories = JSON.parse(localStorage.getItem("categories")) || [];
+let products = JSON.parse(localStorage.getItem("products")) || [];
+
+// حفظ البيانات
+function saveData(){
+localStorage.setItem("categories", JSON.stringify(categories));
+localStorage.setItem("products", JSON.stringify(products));
+}
+
+// ==================== عرض المنتجات ====================
+function render(displayProducts = null){
+let container=document.getElementById("products");
+container.innerHTML="";
+
+let list = displayProducts || products;
+
+list.forEach((p,i)=>{
+container.innerHTML+=`
+<div class="card">
+<img src="${p.image}">
+<h3>${p.name}</h3>
+<p>${p.price} ريال</p>
+<p>القسم: ${p.category}</p>
+<button onclick="order(${i})">طلب عبر تيليقرام</button>
+</div>
+`;
+});
+updateCategorySelects();
+updateDeleteProductSelect();
+}
+
+// طلب المنتج عبر تيليقرام
+function order(index){
+let p = products[index];
+let msg=`طلب جديد:%0A${p.name} - ${p.price} ريال - القسم: ${p.category}`;
+window.location.href="https://t.me/aa5c_q?text="+msg;
+}
+
+// ==================== إدارة الأقسام ====================
+function addCategory(){
+let name=document.getElementById("newCategoryName").value.trim();
+if(name && !categories.includes(name)){
+categories.push(name);
+saveData();
+document.getElementById("newCategoryName").value="";
+updateCategorySelects();
+}else{
+alert("القسم موجود أو فارغ!");
+}
+}
+
+function deleteCategory(){
+let select = document.getElementById("deleteCategorySelect");
+let category = select.value;
+if(category){
+categories = categories.filter(c=>c!==category);
+products = products.filter(p=>p.category!==category);
+saveData();
+render();
+}
+}
+
+function updateCategorySelects(){
+let prodSelect=document.getElementById("productCategorySelect");
+let delCatSelect=document.getElementById("deleteCategorySelect");
+prodSelect.innerHTML="";
+delCatSelect.innerHTML="";
+categories.forEach(c=>{
+let opt1=document.createElement("option");
+opt1.value=c;
+opt1.text=c;
+prodSelect.appendChild(opt1);
+
+let opt2=document.createElement("option");
+opt2.value=c;
+opt2.text=c;
+delCatSelect.appendChild(opt2);
+});
+}
+
+// ==================== إدارة المنتجات ====================
+function addProduct(){
+let name=document.getElementById("pName").value.trim();
+let price=document.getElementById("pPrice").value.trim();
+let file=document.getElementById("pImageFile").files[0];
+let category=document.getElementById("productCategorySelect").value;
+
+if(!name || !price || !file || !category){
+alert("الرجاء تعبئة كل الحقول واختيار صورة وقسم!");
+return;
+}
+
+let reader=new FileReader();
+reader.onload=function(e){
+products.push({name,price,image:e.target.result,category});
+saveData();
+render();
+document.getElementById("pName").value="";
+document.getElementById("pPrice").value="";
+document.getElementById("pImageFile").value="";
+};
+reader.readAsDataURL(file);
+}
+
+function updateDeleteProductSelect(){
+let select = document.getElementById("deleteProductSelect");
+select.innerHTML="";
+products.forEach((p,i)=>{
+let opt=document.createElement("option");
+opt.value=i;
+opt.text=`${p.name} (${p.category})`;
+select.appendChild(opt);
+});
+}
+
+function deleteProduct(){
+let index = document.getElementById("deleteProductSelect").value;
+if(index!==null){
+products.splice(index,1);
+saveData();
+render();
+}
+}
+
+// ==================== البحث ====================
+function searchProducts(){
+let query=document.getElementById("searchBar").value.toLowerCase();
+let filtered = products.filter(p=>p.name.toLowerCase().includes(query));
+render(filtered);
+}
+
+// ==================== لوحة المالك ====================
+function closeAdmin(){
+document.getElementById("adminPanel").style.display="none";
+}
+
+function adminLogin(){
+let pass = prompt("ادخل كلمة مرور المالك");
+if(pass===password){
+document.getElementById("adminPanel").style.display="block";
+}else{
+alert("كلمة مرور خاطئة");
+}
+}
+
+render();
+</script>
+
+</body>
+</html>
